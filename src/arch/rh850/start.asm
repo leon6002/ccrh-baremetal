@@ -17,8 +17,15 @@ _start:
     stsr 0, r5, 2 ; get PEID (regID 0, selID 2)
 
 stall:
-    cmp r0, r5
-    bne stall
+    mov 3, r20
+    cmp r5, r20
+    be stall
+    mov 2, r20
+    cmp r5, r20
+    be stall
+    ; mov 1, r20
+    ; cmp r5, r20
+    ; be stall
 
     mov 0x3f08020, r2
     ldsr r2, 5, 0 ; set PSW.EBV
@@ -76,7 +83,7 @@ stall:
     ; copy non .text segments to ram
     mov #__s.data, r20
     mov #__e.data, r21 ; need to copy until
-    mov 0xfe000000, r22 ; TODO hopefully use the linker otherwise macro
+    mov 0xfe100000, r22 ; TODO hopefully use the linker otherwise macro
     ;; copy from [r20] until [r21] to [r22]
     jarl copy_data, lp
 

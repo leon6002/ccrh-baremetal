@@ -36,22 +36,17 @@ void uart_rx_handler(unsigned long id){
     printf("cpu%d: %s\n",get_cpuid(), __func__);
     uart_clear_rxirq();
     uart_rxcnt++;
+    irq_send_ipi(1UL << 0);
 }
 
 void ipi_handler(unsigned long id){
     printf("cpu%d: %s\n", get_cpuid(), __func__);
-    irq_send_ipi(1ull << (get_cpuid() + 1));
+    irq_clear_ipi();
 }
 
 void timer_handler(unsigned long id){
     printf("cpu%d: %s\n", get_cpuid(), __func__);
     timer_set(TIMER_INTERVAL);
-    irq_send_ipi(1ull << (get_cpuid() + 1));
-}
-
-#pragma inline_asm hypercall
-void hypercall(unsigned long hypcall_id, ...) {
-    hvtrap 0
 }
 
 void main(void){
@@ -63,32 +58,31 @@ void main(void){
         printf("Bao bare-metal test guest\n");
         spin_unlock(&print_lock);
 
-        irq_set_handler(UART_IRQ_ID, uart_rx_handler);
         irq_set_handler(TIMER_IRQ_ID, timer_handler);
         irq_set_handler(IPI_IRQ_ID, ipi_handler);
-
-        uart_enable_rxirq();
-
+        irq_set_handler(UART_IRQ_ID, uart_rx_handler);
+        
         timer_set(TIMER_INTERVAL);
         irq_enable(TIMER_IRQ_ID);
         irq_set_prio(TIMER_IRQ_ID, IRQ_MAX_PRIO);
+        
+        irq_enable(IPI_IRQ_ID);
+        irq_set_prio(IPI_IRQ_ID, IRQ_MAX_PRIO);
 
         master_done = true;
     }
 
-    irq_enable(UART_IRQ_ID);
-    irq_set_prio(UART_IRQ_ID, IRQ_MAX_PRIO);
-    irq_enable(IPI_IRQ_ID);
-    irq_set_prio(IPI_IRQ_ID, IRQ_MAX_PRIO);
-
     while(!master_done);
+
+    if (!cpu_is_master()) {
+        uart_enable_rxirq();
+        irq_enable(UART_IRQ_ID);
+        irq_set_prio(UART_IRQ_ID, IRQ_MAX_PRIO);
+    }
+
     spin_lock(&print_lock);
     printf("cpu %d up\n", get_cpuid());
     spin_unlock(&print_lock);
-
-    while(uart_getchar() != 'r');
-
-    hypercall(3, 0);
 
     while(1) wfi();
 }

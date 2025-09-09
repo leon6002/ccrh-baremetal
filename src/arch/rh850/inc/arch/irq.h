@@ -9,4 +9,6 @@
 #define IRQ_NUM (ARCH_MAX_INTERRUPTS)
 #define IRQ_MAX_PRIO (0x1)
 
+void irq_clear_ipi(void);
+
 #endif /* ARCH_IRQ_H */
